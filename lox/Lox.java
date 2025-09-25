@@ -1,6 +1,5 @@
 package lox;
 
-
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
@@ -10,7 +9,7 @@ import java.nio.file.Paths;
 import java.util.List;
 
 public class Lox {
-      private static final Interpreter interpreter = new Interpreter();
+    private static final Interpreter interpreter = new Interpreter();
     static boolean hadError = false;
     static boolean hadRuntimeError = false;
 
@@ -54,9 +53,14 @@ public class Lox {
 
         // For now, just print the tokens.
         Parser parser = new Parser(tokens);
-           List<Stmt> statements = parser.parse();
+        List<Stmt> statements = parser.parse();
 
         // Stop if there was a syntax error.
+        if (hadError)
+            return;
+        Resolver resolver = new Resolver(interpreter);
+        resolver.resolve(statements);
+        // Stop if there was a resolution error.
         if (hadError)
             return;
 
