@@ -1,6 +1,5 @@
 package lox;
 
-
 import static lox.TokenType.*;
 
 import java.util.ArrayList;
@@ -54,6 +53,18 @@ class Scanner {
     private void scanToken() {
         char c = advance();
         switch (c) {
+            case '[':
+                addToken(LEFT_SQUARE);
+                break;
+            case ']':
+                addToken(RIGHT_SQUARE);
+                break;
+            case '~':
+                addToken(TILDE);
+                break;
+            case '@':
+                addToken(AT);
+                break;
             case '(':
                 addToken(LEFT_PAREN);
                 break;
@@ -91,7 +102,13 @@ class Scanner {
                 addToken(match('=') ? EQUAL_EQUAL : EQUAL);
                 break;
             case '<':
-                addToken(match('=') ? LESS_EQUAL : LESS);
+                if (match('-')) {
+                    addToken(LEFT_ARROW); // <-
+                } else if (match('=')) {
+                    addToken(LESS_EQUAL); // <=
+                } else {
+                    addToken(LESS); // <
+                }
                 break;
             case '>':
                 addToken(match('=') ? GREATER_EQUAL : GREATER);
@@ -123,7 +140,7 @@ class Scanner {
                 } else if (isAlpha(c)) {
                     identifier();
                 } else {
-                    Lox.error(line, "Unexpected character.");
+                    Lox.error(line, "Unexpected character: '" + c + "'.");
                 }
                 break;
         }

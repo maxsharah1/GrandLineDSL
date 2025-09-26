@@ -7,6 +7,7 @@ abstract class Expr {
     R visitAssignExpr(Assign expr);
     R visitBinaryExpr(Binary expr);
     R visitCallExpr(Call expr);
+    R visitFlowExpr(Flow expr);
     R visitGetExpr(Get expr);
     R visitGroupingExpr(Grouping expr);
     R visitLiteralExpr(Literal expr);
@@ -62,6 +63,22 @@ abstract class Expr {
     final Expr callee;
     final Token paren;
     final List<Expr> arguments;
+  }
+  static class Flow extends Expr {
+    Flow(Token mu, Token sigma, Token magnitude) {
+      this.mu = mu;
+      this.sigma = sigma;
+      this.magnitude = magnitude;
+    }
+
+    @Override
+    <R> R accept(Visitor<R> visitor) {
+      return visitor.visitFlowExpr(this);
+    }
+
+    final Token mu;
+    final Token sigma;
+    final Token magnitude;
   }
   static class Get extends Expr {
     Get(Expr object, Token name) {

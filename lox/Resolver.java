@@ -296,4 +296,11 @@ class Resolver implements Expr.Visitor<Void>, Stmt.Visitor<Void> {
     private void resolve(Expr expr) {
         expr.accept(this);
     }
+
+    // new shit from here:
+    @Override
+    public Void visitFlowExpr(Expr.Flow expr) {
+        // Flow literals don’t introduce names or scopes.
+        return null;
+    }
 }

@@ -399,4 +399,15 @@ class Interpreter implements Expr.Visitor<Object>, Stmt.Visitor<Void> {
     throw new RuntimeError(expr.name,
         "Only instances have properties.");
   }
+
+  // new shit from here:
+  @Override
+  public Object visitFlowExpr(Expr.Flow expr) {
+    // If your NUMBER tokens carry Double literals (they do), expose them.
+    double mu = (Double) expr.mu.literal;
+    double sigma = (Double) expr.sigma.literal;
+    double mag = (Double) expr.magnitude.literal;
+    // No dedicated class needed; a small map is enough.
+    return java.util.Map.of("mu", mu, "sigma", sigma, "magnitude", mag);
+  }
 }
