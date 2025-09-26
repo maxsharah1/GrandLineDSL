@@ -1,2 +1,15 @@
-bin/**
+# Java build
+/bin/
+/out/
+/target/
+/*.class
+
+# IDEs
+/.idea/
+/.vscode/
+/*.iml
+/.settings/
+
+# OS cruft
 .DS_Store
+Thumbs.db
