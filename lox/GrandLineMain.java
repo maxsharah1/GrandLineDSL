@@ -26,13 +26,24 @@ public class GrandLineMain {
     double[] rain = null;
     Map<String, Set<String>> upstreams = new LinkedHashMap<>();
     Set<String> rainyIslands = new LinkedHashSet<>();
+    Map<String, Double> areaKm2 = new LinkedHashMap<>(); // <River> -> area in km^2
 
     for (Expr ex : program) {
       if (!(ex instanceof Expr.Assign))
         continue;
       Expr.Assign as = (Expr.Assign) ex;
       String name = as.name.lexeme;
-
+      // Capture <River>_area <- <number>;
+      if (name.endsWith("_area")) {
+        if (as.value instanceof Expr.Literal && ((Expr.Literal) as.value).value instanceof Double) {
+          String river = name.substring(0, name.length() - "_area".length());
+          areaKm2.put(river, (Double) ((Expr.Literal) as.value).value);
+        } else {
+          System.err.println("Area must be a number: " + name + " <- <number>;");
+          System.exit(65);
+        }
+        continue;
+      }
       if (name.equalsIgnoreCase("rain")) {
         if (!(as.value instanceof Expr.Literal) ||
             !(((Expr.Literal) as.value).value instanceof double[])) {
@@ -90,8 +101,46 @@ public class GrandLineMain {
 
     // 5) simulate and print
     FlowSim sim = new FlowSim(graph, display, rainyIslands);
-    Map<String, double[]> vol = sim.simulateVolume(rain);
-    FlowSim.printTableWithRain(display, vol, rain, "mm/day");
+    FlowSim.Result res = sim.simulateAll(rain);
+
+    System.out.println("=== VOLUME (current water remaining after today’s release) ===");
+    FlowSim.printTableWithRain(display, res.volume, rain, "mm");
+    System.out.println();
+
+    System.out.println("=== INFLOW (sum of parent outflows arriving today; 1-day delay) ===");
+    FlowSim.printTableWithRain(display, res.inflow, rain, "mm/day");
+    System.out.println();
+
+    System.out.println("=== OUTFLOW (released today by 10-day decay) ===");
+    FlowSim.printTableWithRain(display, res.outflow, rain, "mm/day");
+
+    // -------- Also print ML / ML/day using areas from the script --------
+    // If an area is missing for a river, default to 1 km² and note it.
+    boolean missing = false;
+    Map<String, double[]> volML = new LinkedHashMap<>();
+    Map<String, double[]> inMLd = new LinkedHashMap<>();
+    Map<String, double[]> outMLd = new LinkedHashMap<>();
+    for (String name : display) {
+      double area = areaKm2.getOrDefault(name, 1.0);
+      if (!areaKm2.containsKey(name))
+        missing = true;
+      volML.put(name, scale(res.volume.get(name), area)); // mm * km² => ML
+      inMLd.put(name, scale(res.inflow.get(name), area)); // mm/day * km² => ML/day
+      outMLd.put(name, scale(res.outflow.get(name), area)); // mm/day * km² => ML/day
+    }
+    if (missing) {
+      System.out.println();
+      System.out.println("[note] Some rivers missing *_area; defaulted to 1 km² for ML conversions.");
+    }
+    System.out.println();
+    System.out.println("=== VOLUME (ML) ===");
+    FlowSim.printTableWithRain(display, volML, scale(rain, 0.0), "ML"); // rain col not meaningful for volume units
+    System.out.println();
+    System.out.println("=== INFLOW (ML/day) ===");
+    FlowSim.printTableWithRain(display, inMLd, rainToML(rain, areaKm2, display), "ML/day");
+    System.out.println();
+    System.out.println("=== OUTFLOW (ML/day) ===");
+    FlowSim.printTableWithRain(display, outMLd, rainToML(rain, areaKm2, display), "ML/day");
   }
 
   // collect variable names appearing in an expression tree
@@ -109,5 +158,29 @@ public class GrandLineMain {
     }
     // literals: no variable to record
     return false;
+  }
+
+  // --- helpers for unit conversion/printing ---
+  private static double[] scale(double[] arr, double k) {
+    double[] out = new double[arr.length];
+    for (int i = 0; i < arr.length; i++)
+      out[i] = arr[i] * k;
+    return out;
+  }
+
+  // For the rain column when printing ML/day tables, show the rain converted
+  // using the FIRST river's area (just to give a sense of scale), or sum across
+  // all?
+  // Here we show system rainfall converted using the SUM of areas present in
+  // 'display',
+  // so the rain column reflects total ML/day falling onto the displayed network.
+  private static double[] rainToML(double[] rain, Map<String, Double> areaKm2, List<String> display) {
+    double totalArea = 0.0;
+    for (String n : display)
+      totalArea += areaKm2.getOrDefault(n, 1.0);
+    double[] out = new double[rain.length];
+    for (int i = 0; i < rain.length; i++)
+      out[i] = rain[i] * totalArea;
+    return out;
   }
 }
