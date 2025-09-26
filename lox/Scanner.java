@@ -59,12 +59,6 @@ class Scanner {
             case ']':
                 addToken(RIGHT_SQUARE);
                 break;
-            case '~':
-                addToken(TILDE);
-                break;
-            case '@':
-                addToken(AT);
-                break;
             case '(':
                 addToken(LEFT_PAREN);
                 break;

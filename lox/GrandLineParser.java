@@ -2,106 +2,108 @@ package lox;
 
 import static lox.TokenType.*;
 import java.util.List;
+import java.util.ArrayList;
 
 class GrandLineParser {
-    private static class ParseError extends RuntimeException {
-    }
+  private static class ParseError extends RuntimeException {}
+  private final List<Token> tokens;
+  private int current = 0;
 
-    private final List<Token> tokens;
-    private int current = 0;
+  GrandLineParser(List<Token> tokens) { this.tokens = tokens; }
 
-    GrandLineParser(List<Token> tokens) {
-        this.tokens = tokens;
+  // Parse many statements: program → statement* EOF
+  List<Expr> parseProgram() {
+    List<Expr> stmts = new ArrayList<>();
+    try {
+      while (!isAtEnd()) {
+        stmts.add(statement());
+      }
+      return stmts;
+    } catch (ParseError e) {
+      return null;
     }
+  }
 
-    // Entry: parse ONE expression then EOF
-    Expr parse() {
-        try {
-            Expr expr = expression();
-            consume(EOF, "Expect end of input after expression.");
-            return expr;
-        } catch (ParseError e) {
-            return null;
-        }
+  // Back-compat (single expr) if you need it elsewhere.
+  Expr parse() {
+    try {
+      Expr expr = expression();
+      consume(EOF, "Expect end of input after expression.");
+      return expr;
+    } catch (ParseError e) {
+      return null;
     }
+  }
 
-    // expression → mini_term ( ( "+" | "<-" ) mini_term )* ;
-    private Expr expression() {
-        Expr expr = miniTerm();
-        while (match(PLUS, LEFT_ARROW)) {
-            Token operator = previous();
-            Expr right = miniTerm();
-            expr = new Expr.Binary(expr, operator, right);
-        }
-        return expr;
-    }
+  // statement → IDENT "<-" expression ";"
+  private Expr statement() {
+    Token name = consume(IDENTIFIER, "Expect island or 'rain' name.");
+    consume(LEFT_ARROW, "Expect '<-' after name.");
+    Expr value = expression();
+    consume(SEMICOLON, "Expect ';' after statement.");
+    return new Expr.Assign(name, value);
+  }
 
-    // mini_term → flow | "(" expression ")" ;
-    private Expr miniTerm() {
-        if (match(LEFT_SQUARE))
-            return flow();
-        if (match(LEFT_PAREN)) {
-            Expr e = expression();
-            consume(RIGHT_PAREN, "Expect ')' after expression.");
-            return new Expr.Grouping(e);
-        }
-        throw error(peek(), "Expect a flow like [mu~sigma]@M or '(' expression ')'.");
+  // expression → term ( "+" term )*
+  private Expr expression() {
+    Expr expr = term();
+    while (match(PLUS)) {
+      Token op = previous();
+      Expr right = term();
+      expr = new Expr.Binary(expr, op, right);
     }
+    return expr;
+  }
 
-    // flow → "[" NUMBER "~" NUMBER "]" "@" NUMBER ;
-    private Expr flow() {
-        Token mu = consume(NUMBER, "Expect mean (number) after '['.");
-        consume(TILDE, "Expect '~' after mean.");
-        Token sigma = consume(NUMBER, "Expect sigma (number) after '~'.");
-        consume(RIGHT_SQUARE, "Expect ']' after sigma.");
-        consume(AT, "Expect '@' after ']'.");
-        Token mag = consume(NUMBER, "Expect magnitude (number) after '@'.");
-        return new Expr.Flow(mu, sigma, mag);
+  // term → IDENT | array | "(" expression ")" | "()"
+  private Expr term() {
+    if (match(IDENTIFIER)) {
+      return new Expr.Variable(previous());
     }
+    if (match(LEFT_SQUARE)) {
+      // array → "[" number ( "," number )* "]"
+      ArrayList<Double> vals = new ArrayList<>();
+      if (!check(RIGHT_SQUARE)) {
+        do {
+          Token num = consume(NUMBER, "Expect number in array.");
+          vals.add((Double) num.literal);
+        } while (match(COMMA));
+      }
+      consume(RIGHT_SQUARE, "Expect ']' after array.");
+      double[] arr = new double[vals.size()];
+      for (int i = 0; i < vals.size(); i++) arr[i] = vals.get(i);
+      return new Expr.Literal(arr);
+    }
+    if (match(LEFT_PAREN)) {
+      if (match(RIGHT_PAREN)) {
+        // "()": zero series literal (we resolve length from rainfall later; zero is fine)
+        return new Expr.Literal(new double[0]);
+      }
+      Expr e = expression();
+      consume(RIGHT_PAREN, "Expect ')' after expression.");
+      return new Expr.Grouping(e);
+    }
+    throw error(peek(), "Expect a name, array, or '()'.");
+  }
 
-    // --- helpers (CI-style) ---
-    private boolean match(TokenType... types) {
-        for (TokenType type : types) {
-            if (check(type)) {
-                advance();
-                return true;
-            }
-        }
-        return false;
+  // helpers
+  private boolean match(TokenType... types) {
+    for (TokenType type : types) {
+      if (check(type)) { advance(); return true; }
     }
-
-    private Token consume(TokenType type, String message) {
-        if (check(type))
-            return advance();
-        throw error(peek(), message);
-    }
-
-    private boolean check(TokenType type) {
-        if (isAtEnd())
-            return type == EOF; // <-- accept EOF explicitly
-        return peek().type == type;
-    }
-
-    private Token advance() {
-        if (!isAtEnd())
-            current++;
-        return previous();
-    }
-
-    private boolean isAtEnd() {
-        return peek().type == EOF;
-    }
-
-    private Token peek() {
-        return tokens.get(current);
-    }
-
-    private Token previous() {
-        return tokens.get(current - 1);
-    }
-
-    private ParseError error(Token token, String message) {
-        Lox.error(token, message);
-        return new ParseError();
-    }
+    return false;
+  }
+  private Token consume(TokenType type, String message) {
+    if (check(type)) return advance();
+    throw error(peek(), message);
+  }
+  private boolean check(TokenType type) { return !isAtEnd() && peek().type == type; }
+  private Token advance() { if (!isAtEnd()) current++; return previous(); }
+  private boolean isAtEnd() { return peek().type == EOF; }
+  private Token peek() { return tokens.get(current); }
+  private Token previous() { return tokens.get(current - 1); }
+  private ParseError error(Token token, String message) {
+    Lox.error(token, message);
+    return new ParseError();
+  }
 }
